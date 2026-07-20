@@ -1,0 +1,2 @@
+# 仅使用 Python 标准库，无第三方依赖
+# Render 构建时此文件可留空，pip install 不会报错

@@ -1,0 +1,15 @@
+# 本地运行产生的数据文件（不要推到云端）
+tokens.json
+download_records.json
+
+# 本地隧道工具（云端部署不需要）
+tools/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 系统
+.DS_Store
+Thumbs.db

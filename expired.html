@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一次性链接已失效</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#06070a;color:#e8eaf0;
+    min-height:100vh;display:flex;align-items:center;justify-content:center;
+    overflow:hidden;position:relative;
+  }
+  .orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:.4;animation:drift 14s ease-in-out infinite}
+  .o1{width:400px;height:400px;background:#3a2a0a;top:-100px;left:-100px}
+  .o2{width:350px;height:350px;background:#1a1a3a;bottom:-80px;right:-80px;animation-delay:-7s}
+  @keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(40px,30px)}}
+  .card{
+    position:relative;z-index:5;text-align:center;padding:60px 50px;
+    background:rgba(255,255,255,.03);border:1px solid rgba(255,80,80,.15);
+    border-radius:24px;backdrop-filter:blur(20px);
+    box-shadow:0 20px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);
+    max-width:480px;
+  }
+  .icon{font-size:56px;margin-bottom:16px;display:block;filter:grayscale(.3)}
+  h1{font-size:26px;font-weight:700;margin-bottom:10px;letter-spacing:.02em}
+  .sub{font-size:14px;color:#8b92a8;line-height:1.7;margin-bottom:8px}
+  .en{font-size:12px;color:#565d70;letter-spacing:.05em}
+  .line{width:60px;height:2px;background:linear-gradient(90deg,transparent,rgba(255,100,100,.5),transparent);margin:20px auto}
+  .code{font-size:11px;color:#4a4f5e;margin-top:16px;letter-spacing:.1em}
+</style>
+</head>
+<body>
+<div class="orb o1"></div>
+<div class="orb o2"></div>
+<div class="card">
+  <span class="icon">⚠️</span>
+  <h1>链接已失效</h1>
+  <div class="line"></div>
+  <p class="sub">此一次性链接已被使用或不存在</p>
+  <p class="sub">每个链接仅允许访问一次，打开后即刻销毁</p>
+  <p class="en">This one-time link has been consumed or does not exist</p>
+  <p class="code">ERROR 410 · GONE</p>
+</div>
+</body>
+</html>

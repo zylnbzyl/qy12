@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一次性链接生成器 · One-Time Access</title>
+<style>
+  :root{
+    --bg:#06070a;--text:#e8eaf0;--muted:#8b92a8;--dim:#565d70;
+    --gold:#d4af37;--gold-l:#f4d47c;--gold-d:#9a7f1e;
+    --card:rgba(255,255,255,.035);--border:rgba(212,175,55,.18);
+    --glow:rgba(212,175,55,.12);--ok:#4ade80;--warn:#f87171;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background:var(--bg);color:var(--text);min-height:100vh;
+    overflow-x:hidden;position:relative;
+    padding:32px 16px 60px;
+  }
+
+  /* === 动态背景 === */
+  .bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+  .orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.45;animation:drift 16s ease-in-out infinite}
+  .o1{width:480px;height:480px;background:radial-gradient(circle,#4a3a10,transparent 70%);top:-120px;left:-80px}
+  .o2{width:420px;height:420px;background:radial-gradient(circle,#1a2a4a,transparent 70%);bottom:-100px;right:-60px;animation-delay:-8s}
+  .o3{width:300px;height:300px;background:radial-gradient(circle,#3a1a3a,transparent 70%);top:40%;left:50%;animation-delay:-4s}
+  @keyframes drift{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.05)}66%{transform:translate(-30px,40px) scale(.95)}}
+  .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(212,175,55,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(212,175,55,.04) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%)}
+  .noise{position:absolute;inset:0;opacity:.025;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  /* === 主容器 === */
+  .wrap{position:relative;z-index:5;max-width:680px;margin:0 auto;animation:up .8s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+
+  /* === 顶部徽标 === */
+  .head{text-align:center;margin-bottom:36px}
+  .badge{
+    width:72px;height:72px;margin:0 auto 18px;position:relative;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .badge::before{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(135deg,var(--gold-l),var(--gold-d));
+    border-radius:18px;transform:rotate(45deg);
+    box-shadow:0 0 40px var(--glow),inset 0 1px 0 rgba(255,255,255,.3);
+    animation:pulse 3s ease-in-out infinite;
+  }
+  .badge span{
+    position:relative;z-index:2;font-size:32px;font-weight:900;
+    color:#1a1408;text-shadow:0 1px 0 rgba(255,255,255,.3);
+    transform:rotate(0deg);
+  }
+  @keyframes pulse{0%,100%{box-shadow:0 0 30px var(--glow),inset 0 1px 0 rgba(255,255,255,.3)}50%{box-shadow:0 0 55px rgba(212,175,55,.25),inset 0 1px 0 rgba(255,255,255,.3)}}
+  h1{font-size:30px;font-weight:800;letter-spacing:.01em;margin-bottom:6px;
+    background:linear-gradient(135deg,#fff 30%,var(--gold-l) 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .head .sub{font-size:13px;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;font-weight:500}
+  .head .desc{font-size:13px;color:var(--dim);margin-top:10px;line-height:1.6;max-width:420px;margin-left:auto;margin-right:auto}
+
+  /* === 统计卡片 === */
+  .stats{display:flex;gap:12px;margin-bottom:28px}
+  .stat{
+    flex:1;background:var(--card);border:1px solid var(--border);
+    border-radius:14px;padding:16px 12px;text-align:center;
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    position:relative;overflow:hidden;
+  }
+  .stat::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.5}
+  .stat .num{font-size:26px;font-weight:800;color:var(--gold-l);font-variant-numeric:tabular-nums;display:block;line-height:1}
+  .stat .lbl{font-size:11px;color:var(--dim);letter-spacing:.08em;margin-top:6px;display:block;text-transform:uppercase}
+
+  /* === 生成按钮 === */
+  .gen-zone{text-align:center;margin-bottom:32px}
+  .gen-btn{
+    position:relative;display:inline-block;cursor:pointer;border:none;
+    background:linear-gradient(135deg,var(--gold-l) 0%,var(--gold) 45%,var(--gold-d) 100%);
+    color:#1a1408;font-size:17px;font-weight:800;letter-spacing:.04em;
+    padding:20px 56px;border-radius:50px;
+    box-shadow:0 8px 32px rgba(212,175,55,.3),0 2px 8px rgba(212,175,55,.2),inset 0 1px 0 rgba(255,255,255,.4);
+    transition:all .3s cubic-bezier(.2,.8,.2,1);overflow:hidden;
+    font-family:inherit;
+  }
+  .gen-btn:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(212,175,55,.4),0 4px 12px rgba(212,175,55,.25),inset 0 1px 0 rgba(255,255,255,.5)}
+  .gen-btn:active{transform:translateY(0);box-shadow:0 4px 16px rgba(212,175,55,.25),inset 0 1px 0 rgba(255,255,255,.3)}
+  .gen-btn .shine{
+    position:absolute;top:0;left:-100%;width:60%;height:100%;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
+    animation:shine 3s ease-in-out infinite;pointer-events:none;
+  }
+  @keyframes shine{0%,100%{left:-100%}50%{left:160%}}
+  .gen-btn.loading{pointer-events:none;opacity:.7}
+  .gen-btn.loading .shine{animation:none}
+  .gen-icon{display:inline-block;margin-right:8px;font-size:20px;vertical-align:-2px}
+
+  /* === 生成结果卡片 === */
+  .result{
+    background:var(--card);border:1px solid var(--border);border-radius:18px;
+    padding:28px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    position:relative;overflow:hidden;margin-bottom:28px;
+    box-shadow:0 12px 40px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.05);
+    animation:popIn .5s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes popIn{from{opacity:0;transform:scale(.96) translateY(12px)}to{opacity:1;transform:scale(1) translateY(0)}}
+  .result::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold-l),var(--gold),var(--gold-l),transparent)}
+  .result::after{content:'';position:absolute;top:-50%;right:-30%;width:300px;height:300px;background:radial-gradient(circle,var(--glow),transparent 70%);pointer-events:none}
+
+  .r-label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--gold-l);letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-bottom:16px;position:relative}
+  .r-label .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:blink 1.5s ease-in-out infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+
+  .r-link-box{
+    background:rgba(0,0,0,.35);border:1px solid rgba(212,175,55,.12);
+    border-radius:12px;padding:16px 18px;margin-bottom:16px;
+    display:flex;align-items:center;gap:12px;position:relative;
+  }
+  .r-link-box .chain{font-size:18px;opacity:.6;flex-shrink:0}
+  .r-link{
+    flex:1;font-size:13px;color:var(--gold-l);word-break:break-all;
+    font-family:"SF Mono","Cascadia Code","Consolas",monospace;line-height:1.5;
+  }
+  .r-copy{
+    flex-shrink:0;cursor:pointer;border:1px solid var(--border);
+    background:rgba(212,175,55,.08);color:var(--gold-l);
+    padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;
+    transition:all .2s;font-family:inherit;white-space:nowrap;
+  }
+  .r-copy:hover{background:rgba(212,175,55,.18);border-color:var(--gold)}
+  .r-copy.copied{background:var(--ok);color:#06070a;border-color:var(--ok)}
+
+  .r-meta{display:flex;gap:16px;font-size:11px;color:var(--dim);margin-bottom:14px;flex-wrap:wrap}
+  .r-meta span{display:flex;align-items:center;gap:4px}
+  .r-warn{
+    background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.15);
+    border-radius:10px;padding:12px 14px;font-size:12px;color:#fca5a5;
+    line-height:1.6;display:flex;gap:8px;align-items:flex-start;
+  }
+  .r-warn .wi{font-size:14px;flex-shrink:0}
+
+  .r-actions{display:flex;gap:10px;margin-top:14px}
+  .r-btn{
+    flex:1;cursor:pointer;border:1px solid var(--border);
+    background:rgba(255,255,255,.03);color:var(--text);
+    padding:10px 16px;border-radius:10px;font-size:13px;font-weight:500;
+    transition:all .2s;font-family:inherit;text-align:center;
+  }
+  .r-btn:hover{background:rgba(212,175,55,.08);border-color:var(--gold)}
+
+  /* === 历史记录 === */
+  .history{margin-top:8px}
+  .h-title{
+    font-size:12px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase;
+    font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px;
+  }
+  .h-title::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent)}
+  .h-list{display:flex;flex-direction:column;gap:8px}
+  .h-item{
+    background:var(--card);border:1px solid rgba(255,255,255,.04);
+    border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:12px;
+    backdrop-filter:blur(12px);transition:all .2s;
+  }
+  .h-item:hover{border-color:var(--border)}
+  .h-status{
+    width:10px;height:10px;border-radius:50%;flex-shrink:0;
+  }
+  .h-status.active{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+  .h-status.used{background:var(--warn);box-shadow:0 0 6px rgba(248,113,113,.4)}
+  .h-token{font-size:12px;font-family:"SF Mono","Consolas",monospace;color:var(--muted);flex:1}
+  .h-time{font-size:11px;color:var(--dim);white-space:nowrap}
+  .h-empty{text-align:center;padding:20px;font-size:12px;color:var(--dim)}
+
+  /* === 页脚 === */
+  .foot{text-align:center;margin-top:40px;font-size:11px;color:var(--dim);letter-spacing:.08em}
+  .foot a{color:var(--gold-l);text-decoration:none}
+
+  @media(max-width:560px){
+    h1{font-size:24px}
+    .stats{flex-direction:column;gap:8px}
+    .gen-btn{font-size:15px;padding:18px 40px}
+    .r-link-box{flex-direction:column;align-items:flex-start}
+    .r-copy{width:100%;text-align:center}
+  }
+
+  /* === Toast === */
+  .toast{
+    position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(100px);
+    background:rgba(20,22,28,.95);border:1px solid var(--border);
+    color:var(--gold-l);padding:12px 24px;border-radius:50px;
+    font-size:13px;font-weight:500;backdrop-filter:blur(16px);
+    box-shadow:0 8px 32px rgba(0,0,0,.4);z-index:1000;
+    transition:transform .4s cubic-bezier(.2,.8,.2,1);
+    display:flex;align-items:center;gap:8px;
+  }
+  .toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="bg">
+  <div class="orb o1"></div>
+  <div class="orb o2"></div>
+  <div class="orb o3"></div>
+  <div class="grid"></div>
+  <div class="noise"></div>
+</div>
+
+<div class="wrap">
+
+  <!-- 顶部 -->
+  <div class="head">
+    <div class="badge"><span>C</span></div>
+    <h1>一次性访问链接生成器</h1>
+    <div class="sub">One-Time Access Link</div>
+    <p class="desc">首个访问者打开链接后即刻跳转至下载页，之后其他设备访问将显示「已失效」。同一设备可重复打开（防止误关），换设备即拦截。</p>
+  </div>
+
+  <!-- 统计 -->
+  <div class="stats">
+    <div class="stat"><span class="num" id="statTotal">0</span><span class="lbl">已生成</span></div>
+    <div class="stat"><span class="num" id="statUnused">0</span><span class="lbl">待使用</span></div>
+    <div class="stat"><span class="num" id="statUsed">0</span><span class="lbl">已消费</span></div>
+  </div>
+
+  <!-- 生成按钮 -->
+  <div class="gen-zone">
+    <button class="gen-btn" id="genBtn" onclick="generate()">
+      <span class="shine"></span>
+      <span class="gen-icon">⚡</span>
+      <span id="genText">生成一次性链接</span>
+    </button>
+  </div>
+
+  <!-- 生成结果 -->
+  <div id="resultArea"></div>
+
+  <!-- 历史记录 -->
+  <div class="history">
+    <div class="h-title">最近生成 · Recent</div>
+    <div class="h-list" id="hList">
+      <div class="h-empty">暂无记录，点击上方按钮生成第一个链接</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <p>链接目标 · <a href="https://ce2fca08d746411ba65b6fe9cd8c8d32.app.codebuddy.work/" target="_blank">CleanMaster v9 下载页</a></p>
+    <p style="margin-top:6px;opacity:.6">一次性令牌 · 服务端原子校验 · 打开即销毁</p>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"><span id="toastIcon">✓</span><span id="toastMsg">已复制</span></div>
+
+<script>
+var origin = window.location.origin;
+
+function showToast(msg, icon){
+  var t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastIcon').textContent = icon || '✓';
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+}
+
+function generate(){
+  var btn = document.getElementById('genBtn');
+  var txt = document.getElementById('genText');
+  btn.classList.add('loading');
+  txt.textContent = '正在生成…';
+
+  fetch('/api/generate', {method:'POST'})
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(d && d.token){
+        var fullLink = origin + d.link;
+        renderResult(fullLink, d.token, d.created);
+        txt.textContent = '再生成一个';
+        showToast('链接已生成', '⚡');
+      }
+    })
+    .catch(function(e){
+      txt.textContent = '生成失败，重试';
+      showToast('生成失败', '⚠');
+    })
+    .finally(function(){
+      btn.classList.remove('loading');
+      loadStats();
+      loadRecent();
+    });
+}
+
+function renderResult(link, token, created){
+  var area = document.getElementById('resultArea');
+  var timeStr = new Date(created * 1000).toLocaleString('zh-CN');
+  var html =
+    '<div class="result">' +
+      '<div class="r-label"><span class="dot"></span> 链接已就绪 · 仅可访问一次</div>' +
+      '<div class="r-link-box">' +
+        '<span class="chain">🔗</span>' +
+        '<span class="r-link" id="curLink">' + link + '</span>' +
+        '<button class="r-copy" onclick="copyLink(\'' + link + '\', this)">复制链接</button>' +
+      '</div>' +
+      '<div class="r-meta">' +
+        '<span>⏱ ' + timeStr + '</span>' +
+        '<span>🔑 ' + token.substring(0,8) + '…</span>' +
+        '<span>🎯 单次有效</span>' +
+      '</div>' +
+      '<div class="r-warn">' +
+        '<span class="wi">⚠️</span>' +
+        '<span>首位访问者打开后跳转至下载页，其他设备再访问将显示「已失效」。同一设备可重复打开（防误关）。请确认分享对象后再发送。</span>' +
+      '</div>' +
+      '<div class="r-actions">' +
+        '<button class="r-btn" onclick="window.open(\'' + link + '\', \'_blank\')">🚀 打开测试（会消耗）</button>' +
+        '<button class="r-btn" onclick="copyLink(\'' + link + '\')">📋 仅复制</button>' +
+      '</div>' +
+    '</div>';
+  area.innerHTML = html;
+}
+
+function copyLink(link, btn){
+  // 优先用 Clipboard API
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(function(){
+      if(btn){ btn.textContent='已复制 ✓'; btn.classList.add('copied'); setTimeout(function(){ btn.textContent='复制链接'; btn.classList.remove('copied'); }, 1800); }
+      showToast('链接已复制到剪贴板', '📋');
+    }).catch(function(){ fallbackCopy(link); });
+  } else {
+    fallbackCopy(link);
+  }
+}
+
+function fallbackCopy(link){
+  var ta = document.createElement('textarea');
+  ta.value = link;
+  ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand('copy'); showToast('链接已复制', '📋'); }
+  catch(e){ showToast('复制失败，请手动选择', '⚠'); }
+  document.body.removeChild(ta);
+}
+
+function loadStats(){
+  fetch('/api/stats').then(function(r){ return r.json(); }).then(function(d){
+    if(d){
+      document.getElementById('statTotal').textContent = d.total;
+      document.getElementById('statUsed').textContent = d.used;
+      document.getElementById('statUnused').textContent = d.unused;
+    }
+  }).catch(function(){});
+}
+
+function loadRecent(){
+  fetch('/api/recent').then(function(r){ return r.json(); }).then(function(list){
+    var el = document.getElementById('hList');
+    if(!list || list.length === 0){
+      el.innerHTML = '<div class="h-empty">暂无记录，点击上方按钮生成第一个链接</div>';
+      return;
+    }
+    var html = '';
+    list.forEach(function(item){
+      var cls = item.used ? 'used' : 'active';
+      var st = item.used ? '已消费' : '待使用';
+      var t = new Date(item.created * 1000);
+      var ts = t.getHours().toString().padStart(2,'0') + ':' + t.getMinutes().toString().padStart(2,'0') + ':' + t.getSeconds().toString().padStart(2,'0');
+      var fullLink = origin + '/go/' + item.full_token;
+      html +=
+        '<div class="h-item" title="' + fullLink + '">' +
+          '<span class="h-status ' + cls + '"></span>' +
+          '<span class="h-token">' + item.id + '…  · ' + st + '</span>' +
+          '<span class="h-time">' + ts + '</span>' +
+          (item.used ? '' : '<button class="r-copy" style="padding:4px 10px;font-size:11px" onclick="copyLink(\'' + fullLink + '\')">复制</button>') +
+        '</div>';
+    });
+    el.innerHTML = html;
+  }).catch(function(){});
+}
+
+// 初始化
+loadStats();
+loadRecent();
+setInterval(function(){ loadStats(); loadRecent(); }, 5000);
+</script>
+
+</body>
+</html>
